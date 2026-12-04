@@ -6,7 +6,7 @@ import type { ClientState } from "./state";
 export const practiceTracks = ["work", "create", "review"] as const;
 export type PracticeTrack = (typeof practiceTracks)[number];
 export const PRACTICE = { project: "practice-project", task: "practice-task", learner: "practice-learner", reviewer: "practice-reviewer" } as const;
-const allowed = new Set<Command["type"]>(["addItem", "edit", "postUpdate", "setStatus", "submit", "verify", "toggleCheck", "saveProjectCheck", "deleteProjectCheck", "cancel", "restore", "archive", "unarchive", "delete", "addDefect", "editDefect", "fixDefect", "reopenDefect", "addBadCase", "setBadCase", "saveIteration", "deleteIteration", "closeIteration"]);
+const allowed = new Set<Command["type"]>(["addItem", "edit", "fillRequirementCriteria", "postUpdate", "setStatus", "submit", "verify", "toggleCheck", "saveProjectCheck", "deleteProjectCheck", "cancel", "restore", "archive", "unarchive", "delete", "addDefect", "editDefect", "fixDefect", "reopenDefect", "addBadCase", "setBadCase", "saveIteration", "deleteIteration", "closeIteration"]);
 let sessionSequence = 0;
 
 /** Only in-memory data and the shared pure command reducer. No persistence or network fallback. */

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isScheduleId, pendingSplit, validScheduleTime } from "./alerts";
-import { accountRoleId, applyRole, applyRoleTemplate, ROLES, type Account, type RoleId, sameRolePermissions, type RolePermissions, canAddChild, canAddItemScreenshots, canCreate, canEditPlan, canMaintainDefect, canManage, canRemoveWorkItem, canSee, canVerify, canVerifyDelivery, isAdmin, verifierAllowed } from "./access";
+import { accountRoleId, applyRole, applyRoleTemplate, ROLES, type Account, type RoleId, sameRolePermissions, type RolePermissions, canAddChild, canAddItemScreenshots, canCreate, canEditPlan, canFillRequirementCriteria, canMaintainDefect, canManage, canRemoveWorkItem, canSee, canVerify, canVerifyDelivery, isAdmin, verifierAllowed } from "./access";
 import { assigneeIds, isAssignee, buildNewChecklist, hasAcceptanceCriteria, isPublishing, requiresProduction, selectedDeliveryChecks, setDeliveryChecks, usesAcceptanceCriteria, BLOCKING_DEFECT_CHECK_ID, DEFECT_SEVERITIES, DEFECT_STAGES, STATUS, type CheckItem, type WorkItem } from "./model";
 import { REPO_PROVIDERS, repoKey, repoLabel, repoParts, sameRepo } from "./repo-providers";
 import { applyRepoEvent, projectOfRepo } from "./repo-sync";
@@ -66,6 +66,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("moveItem"), id, fromParentId: id, targetId: id, toParentId: id.optional(),
     placement: z.enum(["before", "after", "inside"]), confirmed: z.literal(true).optional() }).strict(),
   z.object({ type: z.literal("edit"), id, patch: editable, what: text.optional(), expected: editBaseline.optional(), screenshotDraftIds }).strict(),
+  z.object({ type: z.literal("fillRequirementCriteria"), id, acceptance: z.array(z.string().trim().min(1).max(20000)).min(1).max(100) }).strict(),
   z.object({ type: z.literal("toggleCheck"), id, checkId: id }).strict(),
   z.object({ type: z.literal("saveProjectCheck"), id, checkId: id.optional(), label: z.string().trim().min(1).max(200) }).strict(),
   z.object({ type: z.literal("deleteProjectCheck"), id, checkId: id }).strict(),
@@ -457,6 +458,16 @@ export function applyCommand(input: AppState, ctx: CommandContext, raw: unknown)
         if (original.childOrder) change(original, { childOrder: original.childOrder.filter((id) => id !== x.id) });
       }
       change(byId(state.items, destination.id)!, { childOrder: order });
+      break;
+    }
+    case "fillRequirementCriteria": {
+      const x = get(cmd.id);
+      requireThat(usesAcceptanceCriteria(x), "只能为需求补填验收标准", 400);
+      requireThat(canFillRequirementCriteria(state.items, x, acc), "只有需求执行人、指定验证人或项目管理者可以补填验收标准");
+      const status = statusOf(state.items, x);
+      requireThat(!isPublishing(status) && status !== "done", "需求已完成测试验收", 409);
+      requireThat(!hasAcceptanceCriteria(x), "需求验收标准已填写，请刷新查看", 409);
+      change(x, { acceptance: cmd.acceptance }, "补填了需求验收标准");
       break;
     }
     case "edit": {

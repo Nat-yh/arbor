@@ -1,18 +1,27 @@
 import type { WorkItem } from "./model";
-import { dateOffset, daysBetween } from "./model";
-import { independentCheck, type PerfRow } from "./performance";
-import { isCancelled, statusOf } from "./tree";
+import { isAssignee, dateOffset, daysBetween } from "./model";
+import { independentCheck, isCompletedTask, type PerfRow } from "./performance";
+import { ancestors, isCancelled, statusOf } from "./tree";
 
 export interface Evidence { id: string; itemId: string; defectId?: string; title: string; detail: string; date?: string }
-export type PerfMetric = Exclude<keyof PerfRow, "person">;
+export type PerfMetric = Exclude<keyof PerfRow, "person" | "samples">;
 
 /** 与绩效表相同的90天样本；比例列同时展示分母及每条样本是否计入分子。 */
 export function performanceEvidence(items: WorkItem[], person: string, metric: PerfMetric, asOf: string): Evidence[] {
   const from = dateOffset(asOf, -89);
   const within = (date?: string) => !!date && date >= from && date <= asOf;
   const eligible = items.filter((x) => !isCancelled(items, x));
-  const delivered = eligible.filter((x) => x.kind === "feature" && x.owner === person && statusOf(items, x) === "done" && within(x.doneAt));
   const row = (x: WorkItem, detail: string, suffix = "", date?: string): Evidence => ({ id: `${x.id}:${suffix}`, itemId: x.id, title: x.title, detail, date });
+  if (metric === "completedTasks") {
+    return eligible.filter((x) => isAssignee(x, person) && isCompletedTask(items, x, from, asOf)).map((x) => {
+      const parents = ancestors(items, x);
+      const feature = parents.findLast((p) => p.kind === "feature");
+      const project = parents.find((p) => p.kind === "project");
+      const detail = feature ? `所属需求 · ${feature.title}` : project ? `所属项目 · ${project.title}（未关联需求）` : "未关联需求";
+      return row(x, detail, "task", x.doneAt);
+    });
+  }
+  const delivered = eligible.filter((x) => x.kind === "feature" && x.owner === person && statusOf(items, x) === "done" && within(x.doneAt));
   if (["delivered", "cycleDays", "onTime"].includes(metric)) return delivered.filter((x) => metric !== "cycleDays" || x.start <= x.doneAt!).map((x) => row(x, `${x.start} → ${x.doneAt} · ${daysBetween(x.start, x.doneAt!)} 天 · 截止 ${x.due} · ${x.doneAt! <= x.due ? "按期" : "逾期"}`, "delivery", x.doneAt));
   if (metric === "firstPass" || metric === "rework") return delivered.flatMap((x) => {
     const checks = x.checks.filter((c) => independentCheck(x, c) && c.date <= x.doneAt!).sort((a, b) => a.date.localeCompare(b.date));

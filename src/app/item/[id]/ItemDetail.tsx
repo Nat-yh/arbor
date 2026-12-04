@@ -6,7 +6,7 @@ import { AttachmentComposer, AttachmentList } from "@/components/Attachments";
 import { DefectDialog } from "@/components/DefectDialog";
 import { ProgressEditor } from "@/components/ProgressEditor";
 import { MentionInput, type Mentions } from "@/components/MentionInput";
-import { MentionText } from "@/components/MentionText";
+import ActivityText from "@/components/ActivityText";
 import { Archive, BellRing, Bug, CalendarRange, Check, ChevronRight, Clock, Eye, GitBranch, GitPullRequest, Hand, Link2, ListChecks, ListTree, MessageSquareText, MoreHorizontal, Newspaper, OctagonAlert, PartyPopper, Pencil, Play, Plus, RotateCcw, Send, Settings2, Sparkles, Trash2, Undo2, X, XCircle, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useToast } from "@/components/Toast";
@@ -15,6 +15,7 @@ import { WeeklyReportDialog } from "@/components/WeeklyReport";
 import WorkTree from "@/components/WorkTree";
 import ReviewSubmission from "@/components/ReviewSubmission";
 import { ProductionStep } from "@/components/ProductionStep";
+import RequirementCriteriaInput from "@/components/RequirementCriteriaInput";
 import WorkItemForm from "@/components/WorkItemForm";
 import { TabBar } from "@/components/TabBar";
 import { ActionFeedback, LiquidButtonFace, StartActionButton, UpdateActionButton, useActionFeedback } from "@/components/ActionFeedback";
@@ -143,7 +144,7 @@ export function ItemView({ id, mode }: { id: string; mode: "page" | "peek" }) {
           {item.acceptance && item.acceptance.length > 0 && (
             <details className="group">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-fg-3 transition-colors hover:text-fg">
-                <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" />验收标准 {item.acceptance.length} 条
+                <ChevronRight className="h-3.5 w-3.5 transition group-open:rotate-90" />{item.kind === "task" ? "子任务验收标准" : item.kind === "feature" ? "需求验收标准" : "验收标准"} {item.acceptance.length} 条
               </summary>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-9 text-fg-2">{item.acceptance.map((a) => <li key={a}>{a}</li>)}</ul>
             </details>
@@ -679,11 +680,11 @@ function NextStep({ item, onTab, onUpdate, progressOpen, composerId, onSplit, st
 
   if (acceptsWholeRequirement && st === "review") {
     tone = "action"; Icon = Eye; title = production ? "子任务已完成，待测试验收" : "子任务已完成，待整体验收";
-    desc = missingCriteria ? "请先在需求的编辑页填写验收标准。" : "按需求的验收标准确认整体交付。";
+    desc = missingCriteria ? "此需求尚未填写验收标准。" : "按需求的验收标准确认整体交付。";
     actions = <>
       {openChecks(items, item).length > 0 && <button onClick={() => onTab("检查项")} className={btn2}><ListChecks />查看检查项</button>}
       {reviewing && production && <button type="button" disabled={finishing} aria-expanded={form === "reject"} aria-controls={reasonId} onClick={() => setForm("reject")} className={btn2}><Undo2 />打回修改</button>}
-      {reviewing && <button data-action-feedback="local" disabled={finishing} onClick={() => void finish(true)} className={cx(btn, "liquid-button liquid-success min-w-24")} aria-busy={finishing && !confirmed}>
+      {reviewing && <button data-action-feedback="local" disabled={finishing || missingCriteria} onClick={() => void finish(true)} className={cx(btn, "liquid-button liquid-success min-w-24")} aria-busy={finishing && !confirmed}>
         <LiquidButtonFace><Check />{production ? "测试验收通过" : "验收通过"}</LiquidButtonFace>{confirmed && <ActionFeedback variant="complete" message="已通过" />}
       </button>}
     </>;
@@ -713,7 +714,7 @@ function NextStep({ item, onTab, onUpdate, progressOpen, composerId, onSplit, st
         <>
           {production && openChecks(items, item).length > 0 && <button type="button" onClick={() => onTab("检查项")} className={btn2}><ListChecks />查看检查项</button>}
           <button data-guide="reject" disabled={finishing} aria-expanded={form === "reject"} aria-controls={form === "reject" ? reasonId : undefined} onClick={() => setForm("reject")} className={cx(btn2, "form-trigger form-trigger-warning")}><Undo2 />打回修改</button>
-          <button data-action-feedback="local" data-guide="accept" disabled={finishing} onClick={() => void finish(true)} className={cx(btn, "liquid-button liquid-success min-w-24", confirmed && "disabled:opacity-100")} aria-busy={finishing && !confirmed}><LiquidButtonFace><Check />{production ? "测试验收通过" : "验收通过"}</LiquidButtonFace>{confirmed && <ActionFeedback variant="complete" message="已通过" />}</button>
+          <button data-action-feedback="local" data-guide="accept" disabled={finishing || missingCriteria} onClick={() => void finish(true)} className={cx(btn, "liquid-button liquid-success min-w-24", confirmed && "disabled:opacity-100")} aria-busy={finishing && !confirmed}><LiquidButtonFace><Check />{production ? "测试验收通过" : "验收通过"}</LiquidButtonFace>{confirmed && <ActionFeedback variant="complete" message="已通过" />}</button>
         </>
       );
     } else {
@@ -776,11 +777,12 @@ function NextStep({ item, onTab, onUpdate, progressOpen, composerId, onSplit, st
         </div>
         {actions && <div className="next-step-actions ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">{actions}</div>}
       </div>
+      {st === "review" && form !== "reject" && missingCriteria && <RequirementCriteriaInput key={item.id} item={item} />}
       <LifecycleDialog item={item} action={archiving ? "archive" : null} onClose={() => setArchiving(false)} />
 
       {form === "submit" && (
         <div id={submitId} data-guide-form="" className="form-entry mt-3 space-y-2 border-t border-line pt-3">
-          {missingCriteria && <p className="text-xs text-warn">提交前请在需求的编辑页填写验收标准。</p>}
+          {missingCriteria && <RequirementCriteriaInput key={item.id} item={item} />}
           <input data-guide={!link.trim() ? "deliverable" : undefined} autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder={production ? "测试环境链接或验收说明（必填）" : "交付物：预览链接 / PR 地址 / 文档链接（必填）"} className={field} />
           <input data-guide={(item.rework ?? 0) > 0 && !text.trim() ? "revision-note" : undefined} value={text} onChange={(e) => setText(e.target.value)} placeholder="补充说明（可选）：改了什么、怎么测" className={field} />
           {needPick && (
@@ -796,7 +798,7 @@ function NextStep({ item, onTab, onUpdate, progressOpen, composerId, onSplit, st
           )}
           <div className="flex items-center justify-end gap-1.5 pt-1">
             <button onClick={() => setForm(null)} disabled={submitting} className={btnGhost}>取消</button>
-            <button data-action-feedback="local" data-guide="submit-confirm" disabled={submitting || finishing || !link.trim() || !vs.length} aria-busy={submitting && !submitted.confirmed} onClick={submitForReview} className={cx(btn, "liquid-button min-w-24")}><LiquidButtonFace><Send />提交</LiquidButtonFace>{submitted.confirmed && <ActionFeedback variant="submit" message="已提交验收" />}</button>
+            <button data-action-feedback="local" data-guide="submit-confirm" disabled={submitting || finishing || missingCriteria || !link.trim() || !vs.length} aria-busy={submitting && !submitted.confirmed} onClick={submitForReview} className={cx(btn, "liquid-button min-w-24")}><LiquidButtonFace><Send />提交</LiquidButtonFace>{submitted.confirmed && <ActionFeedback variant="submit" message="已提交验收" />}</button>
           </div>
         </div>
       )}
@@ -958,9 +960,9 @@ function Activity({ item, active, open, composerId, focusRequest, linkedUpdate, 
                   <Undo2 aria-hidden className="size-3.5 shrink-0" />已撤回一条动态
                 </p>
               ) : (
-                <><div className={cx("mt-1 whitespace-pre-wrap wrap-anywhere leading-6", u.kind === "log" ? "text-fg-2" : "text-fg")}>
-                  {u.kind === "update" ? <MentionText text={u.text} mentions={u.mentions} /> : u.text}
-                </div><AttachmentList ids={u.attachmentIds} /></>
+                <>{u.kind === "update" ? <ActivityText text={u.text} mentions={u.mentions} /> :
+                  <div className="mt-1 whitespace-pre-wrap wrap-anywhere leading-6 text-fg-2">{u.text}</div>}
+                  <AttachmentList ids={u.attachmentIds} /></>
               )}
             </li>
           ))}

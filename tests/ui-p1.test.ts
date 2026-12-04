@@ -116,6 +116,31 @@ describe("P1 团队与统计证据", () => {
     expect(recentActivity(state, acc).entries.filter((e) => e.deleted).map((e) => e.text)).toEqual(["删除项目"]);
     expect(recentActivity(clientState(state, acc.id), acc).entries.filter((e) => e.deleted).map((e) => e.text)).toEqual(["删除项目"]);
   });
+  it("已完成的任务按执行人归属，只计有完成日期的末级任务，明细标明所属需求或项目", () => {
+    const state = fresh();
+    const project = state.items.find((x) => x.id === "P1")!;
+    const feature = state.items.find((x) => x.id === "F1")!;
+    const base = state.items.find((x) => x.id === "T2a")!;
+    const task = { ...base, id: "parent", parentId: feature.id, status: "done" as const, doneAt: date, owner: "zhouhang", assignee: "xunuo" };
+    const items = [project, feature, task,
+      { ...task, id: "leaf", parentId: task.id, assignees: ["xunuo", "linyue"] },
+      { ...task, id: "direct", parentId: project.id },
+      { ...task, id: "missing", doneAt: undefined },
+      { ...task, id: "past", doneAt: "2026-08-12" },
+      { ...task, id: "future", doneAt: "2026-11-11" },
+      { ...task, id: "cancel", status: "cancelled" as const },
+      { ...task, id: "under-cancel", parentId: "cancel" },
+    ];
+    const rows = performanceRows(items, state.people, date);
+    expect(rows.find((r) => r.person === "xunuo")?.completedTasks).toBe(2);
+    expect(rows.find((r) => r.person === "zhouhang")?.completedTasks).toBeNull();
+    expect(rows.find((r) => r.person === "linyue")?.completedTasks).toBe(1);
+    expect(performanceEvidence(items, "linyue", "completedTasks", date).map((e) => e.itemId)).toEqual(["leaf"]);
+    expect(performanceEvidence(items, "xunuo", "completedTasks", date)).toMatchObject([
+      { itemId: "leaf", detail: `所属需求 · ${feature.title}` },
+      { itemId: "direct", detail: `所属项目 · ${project.title}（未关联需求）` },
+    ]);
+  });
   it("质量分母只认独立验收，取消项排除，无分母返回 null，每个指标提供对应样本", () => {
     const state = fresh(); const base = state.items.find((x) => x.id === "T2b")!;
     const x = { ...base, parentId: null, checks: [{ id: "self", by: base.assignee, type: "自测" as const, date, result: "通过" as const, note: "" }, { id: "review", by: "chenmo", type: "验收" as const, date, result: "不通过" as const, note: "修复" }], defects: [{ id: "d", title: "缺陷", owner: base.assignee, date, severity: "P1" as const, foundAt: "线上" as const, status: "open" as const }] };
@@ -123,7 +148,7 @@ describe("P1 团队与统计证据", () => {
     expect(summary).toMatchObject({ open: 1, escape: 100, firstPass: 0, failed: 1 });
     expect(summary.evidence.firstPass).toHaveLength(1); expect(summary.evidence.failed[0].detail).toContain("修复");
     expect(qualitySummary([])).toMatchObject({ open: 0, escape: null, firstPass: null, failed: 0 });
-    const metrics: PerfMetric[] = ["delivered", "cycleDays", "onTime", "firstPass", "escape", "rework", "riskReports", "verifierCount", "badCases"];
+    const metrics: PerfMetric[] = ["delivered", "completedTasks", "cycleDays", "onTime", "firstPass", "escape", "rework", "riskReports", "verifierCount", "badCases"];
     const perf = performanceRows(state.items, state.people, date);
     for (const p of state.people) for (const key of metrics) {
       const evidence = performanceEvidence(state.items, p.id, key, date);

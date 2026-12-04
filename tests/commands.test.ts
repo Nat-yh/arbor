@@ -296,7 +296,15 @@ describe("新建需求的验收与交付检查", () => {
     expect(get(id).checklist).toEqual([]);
     expect(visibleChecks(state.items, get(id))).toEqual([]);
     expect(() => run(submit(id))).toThrow("请先填写验收标准");
-    accept({ type: "edit", id, patch: { acceptance: ["用约定数据跑通流程"] } }, "chenmo");
+    const fill = { type: "fillRequirementCriteria", id, acceptance: [" 用约定数据跑通流程 "] } as const;
+    expect(() => run({ ...fill, acceptance: ["  "] })).toThrow();
+    expect(() => run(fill, "wanglei")).toThrow();
+    const saved = run(fill);
+    state = saved.state;
+    expect(get(id).acceptance).toEqual(["用约定数据跑通流程"]);
+    expect(() => run({ ...fill, acceptance: ["覆盖先保存的标准"] }, "linyue")).toThrow("已填写");
+    expect(() => run({ type: "edit", id, patch: { acceptance: ["覆盖"] } })).toThrow();
+    expect(() => run(verify(id))).toThrow("只有指定的验收人");
     accept(submit(id));
     accept(verify(id), "linyue");
     expect(get(id)).toMatchObject({ status: "release", productionRequired: true, checks: [{ type: "测试验收", result: "通过" }] });
@@ -327,7 +335,10 @@ describe("新建需求的验收与交付检查", () => {
     accept({ type: "setStatus", id: child, status: "done" });
     expect(statusOf(state.items, get(id))).toBe("review");
     expect(() => run(verify(id), "linyue")).toThrow("请先填写验收标准");
-    accept({ type: "edit", id, patch: { acceptance: ["子任务结果汇总后抽样通过"] } }, "chenmo");
+    const fill = { type: "fillRequirementCriteria", id, acceptance: ["子任务结果汇总后抽样通过"] } as const;
+    expect(() => run({ ...fill, id: child })).toThrow("只能为需求");
+    state = run(fill, "linyue").state;
+    expect(get(child).acceptance).toBeUndefined();
     expect(get(id).checklist).toEqual([]);
     expect(visibleChecks(state.items, get(id)).some((check) => check.id === "blocking-defects")).toBe(true);
     expect(() => run(verify(id), "linyue")).toThrow("P1「关键字段缺失」尚未关闭");
