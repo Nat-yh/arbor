@@ -153,12 +153,16 @@ describe("P0 生命周期与权限", () => {
 describe("P0 实时绩效", () => {
   it("缺少有效分母返回 null，不把无数据当0%；排除取消/未来/90天外记录", () => {
     const state = fresh();
-    expect(performanceRows([], state.people, date).every((r) => Object.entries(r).filter(([k]) => k !== "person").every(([, v]) => v === null))).toBe(true);
+    expect(performanceRows([], state.people, date).every((r) => Object.entries(r).filter(([k]) => k !== "person" && k !== "samples").every(([, v]) => v === null))).toBe(true);
     const base = state.items.find((x) => x.id === "T2b")!;
     const feature = { ...base, id: "F", kind: "feature" as const, parentId: null, owner: "zhouhang", assignee: "zhouhang", status: "done" as const, start: "2026-10-01", due: "2026-10-10", doneAt: "2026-10-09", checklist: [], checks: [{ id: "a", date: "2026-10-08", type: "业务验收" as const, by: "chenmo", result: "不通过" as const, note: "" }, { id: "b", date: "2026-10-09", type: "业务验收" as const, by: "chenmo", result: "通过" as const, note: "" }], defects: [{ id: "d", title: "bug", severity: "P2" as const, foundAt: "线上" as const, owner: "zhouhang", date: "2026-10-10", status: "fixed" as const }] };
     const items = [feature, { ...feature, id: "cancel", status: "cancelled" as const }, { ...feature, id: "old", doneAt: "2026-01-01", defects: [], checks: [] }, { ...feature, id: "future", doneAt: "2026-12-01", defects: [], checks: [] }];
     const row = performanceRows(items, state.people, date).find((r) => r.person === "zhouhang")!;
     expect(row).toMatchObject({ delivered: 1, cycleDays: 8, onTime: 100, firstPass: 0, escape: 100, rework: 100 });
+    expect(row.samples).toEqual({
+      onTime: { matched: 1, total: 1 }, firstPass: { matched: 0, total: 1 },
+      escape: { matched: 1, total: 1 }, rework: { matched: 1, total: 1 },
+    });
     expect(row.riskReports).toBeNull();
     expect(performanceRows(items, state.people, date).find((r) => r.person === "chenmo")?.verifierCount).toBe(2);
     feature.checks[0].result = "通过";

@@ -47,6 +47,7 @@ interface Store extends ClientState {
   unarchive: LifecycleCommand;
   archive: LifecycleCommand;
   deleteItem: LifecycleCommand;
+  fillRequirementCriteria: (id: string, acceptance: string[]) => Result;
   toggleCheck: (itemId: string, checkId: string) => Result;
   saveProjectCheck: (id: string, label: string, checkId?: string) => Result;
   deleteProjectCheck: (id: string, checkId: string) => Result;
@@ -262,6 +263,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const command = { type: "verify", id, pass, note } as const;
         return send(origin, command, undefined, command, undefined, onSuccess);
       },
+      fillRequirementCriteria: (id, acceptance) => dispatch({ type: "fillRequirementCriteria", id, acceptance }),
       productionAction: (command) => dispatch(command),
       moveDeliveryCard: (command) => dispatch(command),
       deferProgress: (id, until) => dispatch({ type: "deferProgress", id, until }),

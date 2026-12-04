@@ -158,4 +158,7 @@ export const canVerify = (items: Items, item: WorkItem, acc: Account) =>
 export const canVerifyDelivery = (items: Items, item: WorkItem, acc: Account) =>
   requiresProduction(item) ? verifiersOf(items, item).includes(acc.id) : canVerify(items, item, acc);
 
+export const canFillRequirementCriteria = (items: Items, item: WorkItem, acc: Account) =>
+  canManage(items, item, acc) || isAssignee(item, acc.id) || verifiersOf(items, item).includes(acc.id);
+
 export const canCreate = (acc: Account) => acc.active && acc.menus.includes("projects") && acc.canCreate;

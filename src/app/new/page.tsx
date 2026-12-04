@@ -166,7 +166,7 @@ function NewItem() {
             </label>
           ) : (
             <label className="block text-[13px] font-medium">
-              验收标准 <span className="font-normal text-fg-4">· 提交验收前填写，每行一条</span>
+              需求验收标准 <span className="font-normal text-fg-4">· 提交验收前填写，每行一条</span>
               <textarea value={acceptance} onChange={(e) => setAcceptance(e.target.value)} rows={3} className={cx(field, "mt-1")} />
             </label>
           )}
