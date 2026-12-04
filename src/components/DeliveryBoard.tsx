@@ -8,6 +8,7 @@ import { useStore } from "@/lib/store";
 import { dueStateOf, hasBlocked, statusOf, verifiersOf } from "@/lib/tree";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Modal, ModalFooter } from "./kit";
 import { usePeek } from "./Peek";
+import RequirementCriteriaInput from "./RequirementCriteriaInput";
 import { PersonPicker } from "./pickers";
 import { useToast } from "./Toast";
 import { btn, btn2, btnGhost, cx, field, iconBtn, ItemTypeBadge, StatusIcon } from "./ui";
@@ -241,7 +242,8 @@ function DeliveryMoveDialog({ change, busy, onClose, onSave }: {
   onSave: (input: MoveInput) => Promise<{ ok: boolean; reason?: string }>;
 }) {
   const { items } = useStore();
-  const { item, move } = change;
+  const { move } = change;
+  const item = items.find((entry) => entry.id === change.item.id) ?? change.item;
   const submitting = move.action === "submit";
   const inherited = verifiersOf(items, item).filter((id) => verifierAllowed(item, id));
   const [value, setValue] = useState(submitting ? item.deliverable ?? "" : "");
@@ -249,7 +251,8 @@ function DeliveryMoveDialog({ change, busy, onClose, onSave }: {
   const [verifier, setVerifier] = useState("");
   const [error, setError] = useState("");
   const title = moveTitle(change);
-  const missingCriteria = submitting && usesAcceptanceCriteria(item) && !hasAcceptanceCriteria(item);
+  const needsCriteria = (submitting || move.action === "accept") && usesAcceptanceCriteria(item);
+  const missingCriteria = needsCriteria && !hasAcceptanceCriteria(item);
   const label = submitting ? (requiresProduction(item) ? "测试环境链接或验收说明" : "交付物链接或说明")
     : move.action === "publish" ? "生产版本或发布链接"
     : move.action === "reject" || move.action === "rejectOnline" ? "打回原因"
@@ -282,9 +285,14 @@ function DeliveryMoveDialog({ change, busy, onClose, onSave }: {
                   <button type="button" className={btn2} disabled={busy}>{verifier ? person(verifier).name : "选择验收人"}</button>
                 </PersonPicker>
               )}
-              {missingCriteria && <p role="alert" className="text-danger">请先在需求详情填写验收标准。</p>}
             </>
           )}
+          {needsCriteria && (missingCriteria ? <RequirementCriteriaInput item={item} /> : (
+            <details className="text-fg-2">
+              <summary className="cursor-pointer">需求验收标准 {item.acceptance?.length} 条</summary>
+              <ul className="mt-1 list-disc space-y-1 pl-5">{item.acceptance?.map((line, index) => <li key={index}>{line}</li>)}</ul>
+            </details>
+          ))}
           {error && <p role="alert" className="text-danger">{error}</p>}
         </div>
         <ModalFooter>

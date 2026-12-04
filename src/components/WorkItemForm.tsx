@@ -64,6 +64,7 @@ export default function WorkItemForm(props: ({ item: WorkItem; draft?: never } |
     : (form.verifiers.length > 0 || (!item && initial.kind === "feature")) && !availableVerifiers.some((id) => verifierAllowed(verification, id))
       ? (initial.kind === "project" ? "请选择执行人以外的验证人" : "请选择验证人") : "";
   const needsCriteria = item ? usesAcceptanceCriteria(item) : initial.kind === "feature";
+  const criteriaLabel = initial.kind === "feature" ? "需求验收标准" : initial.kind === "task" ? "子任务验收标准" : "验收标准";
   const valid = canEditFields ? !!(form.title.trim() && form.start && form.due && !error) : screenshots.files.length > 0;
 
   const loadConflictFields = () => {
@@ -132,7 +133,7 @@ export default function WorkItemForm(props: ({ item: WorkItem; draft?: never } |
                 onPick={(verifiers) => setForm((current) => ({ ...current, verifiers }))}
                 people={PEOPLE.filter((person) => form.verifiers.includes(person.id) || (person.active !== false && verifierAllowed(verification, person.id)))} />
             </Field>
-            <Field label={needsCriteria ? "验收标准 · 提交验收前填写，每行一条" : "验收标准 · 每行一条"} wide><textarea rows={3} value={form.acceptance} onChange={(e) => setForm({ ...form, acceptance: e.target.value })} className={field} /></Field>
+            <Field label={criteriaLabel + (needsCriteria ? " · 提交验收前填写，每行一条" : " · 每行一条")} wide><textarea rows={3} value={form.acceptance} onChange={(e) => setForm({ ...form, acceptance: e.target.value })} className={field} /></Field>
             {error && <p role="alert" className="text-xs text-danger sm:col-span-2">{error}</p>}
           </>}
           {canAddScreenshots && <div className="space-y-2 sm:col-span-2">

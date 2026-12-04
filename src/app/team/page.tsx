@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import StateBoundary from "@/components/StateBoundary";
-import { MentionText } from "@/components/MentionText";
+import ActivityText from "@/components/ActivityText";
 import { Select } from "@/components/kit";
 import { Avatar, Card, DueText, Empty, NoAccess, PageHeader, StatusBadge, btn2, cx } from "@/components/ui";
 import { useStore } from "@/lib/store";
@@ -97,7 +97,7 @@ function TeamContent() {
         ...store.people.map((p) => ({ value: p.id, label: p.name })),
       ]} />
     </div>
-    <Card>{feed.entries.length ? <ol className="divide-y divide-line">{feed.entries.map((e) => <li key={e.id} className="flex gap-3 px-4 py-3"><Avatar id={e.by} size={6} /><div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{person(e.by).name}</span>{e.deleted ? <span className="text-fg-3">{e.title}（已删除）</span> : <Link href={`/item/${e.itemId}`} className="text-accent-fg hover:underline">{e.title}</Link>}<time className="ml-auto text-xs text-fg-4">{e.date}{e.at ? ` ${new Date(e.at).toLocaleTimeString("zh-CN", { timeZone: store.timezone, hour: "2-digit", minute: "2-digit" })}` : ""}</time></p><p className="mt-1 whitespace-pre-wrap break-words text-fg-2"><MentionText text={e.text} mentions={e.mentions} /></p></div></li>)}</ol> : <Empty>没有符合条件的动态</Empty>}</Card>
+    <Card>{feed.entries.length ? <ol className="divide-y divide-line">{feed.entries.map((e) => <li key={e.id} className="flex gap-3 px-4 py-3"><Avatar id={e.by} size={6} /><div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{person(e.by).name}</span>{e.deleted ? <span className="text-fg-3">{e.title}（已删除）</span> : <Link href={`/item/${e.itemId}`} className="text-accent-fg hover:underline">{e.title}</Link>}<time className="ml-auto text-xs text-fg-4">{e.date}{e.at ? ` ${new Date(e.at).toLocaleTimeString("zh-CN", { timeZone: store.timezone, hour: "2-digit", minute: "2-digit" })}` : ""}</time></p><div className="text-fg-2"><ActivityText text={e.text} mentions={e.mentions} /></div></div></li>)}</ol> : <Empty>没有符合条件的动态</Empty>}</Card>
     {feed.entries.length < feed.total && <button className={`${btn2} mt-3`} onClick={() => setLimit((n) => n + 30)}>加载更多</button>}
   </div>;
 }
